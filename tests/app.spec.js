@@ -38,6 +38,12 @@ const FAKE_MAPS_SDK = `
                 user_ratings_total: 200,
                 formatted_phone_number: "(555) 123-4567",
                 business_status: "OPERATIONAL",
+                // 8 photos in Google's best-first order; getUrl points at a
+                // local file so the test never hits the network.
+                photos: Array.from({ length: 8 }, (_, i) => ({
+                  getUrl: () => "/icon-192.png?photo=" + (i + 1),
+                  html_attributions: ['<a href="#">Reviewer ' + (i + 1) + "</a>"],
+                })),
                 opening_hours: {
                   weekday_text: ["Monday: 9:00 AM – 9:00 PM"],
                   periods: [{ open: { day: 1, time: "0900" }, close: { day: 1, time: "2100" } }],
@@ -179,6 +185,13 @@ test.describe("Nearby Eats", () => {
     // shortly after the card itself is rendered.
     await expect(card.locator(".rating-score")).toHaveText("4.5");
     await expect(card.locator(".phone-box a")).toContainText("(555) 123-4567");
+
+    // Google's top 6 photos, in Google's order (not the last ones reversed).
+    const photos = card.locator(".photo-card img");
+    await expect(photos).toHaveCount(6);
+    await expect(photos.first()).toHaveAttribute("src", "/icon-192.png?photo=1");
+    await expect(photos.last()).toHaveAttribute("src", "/icon-192.png?photo=6");
+    await expect(card.locator(".photo-card .author").first()).toHaveText("By Reviewer 1");
   });
 
   test("searching fish hides non-food places like aquarium shops", async ({

@@ -500,12 +500,18 @@ HTML = """<!DOCTYPE html>
   }
 
   /* Photo Gallery Grid */
+  /* Three photos fit across; swipe or scroll sideways for the rest. */
   .gallery {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-auto-flow: column;
+    grid-auto-columns: calc((100% - 20px) / 3);
     gap: 10px;
     margin-top: 4px;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    padding-bottom: 6px;
   }
+  .gallery .photo-card { scroll-snap-align: start; }
   .photo-card {
     display: flex;
     flex-direction: column;
@@ -953,10 +959,12 @@ HTML = """<!DOCTYPE html>
         if (!details.photos || details.photos.length === 0) {
           galleryEl.innerHTML = "";
         } else {
-          const userPhotos = details.photos.filter(p => p.html_attributions && p.html_attributions.length > 0);
-          const recentPhotos = (userPhotos.length > 0 ? userPhotos : details.photos).reverse().slice(0, 3);
+          // Google returns photos best-first (they carry no date, so the old
+          // reverse() picked Google's lowest-ranked shots, not recent ones).
+          // For restaurants the top photos are most often the food.
+          const topPhotos = details.photos.slice(0, 6);
 
-          galleryEl.innerHTML = recentPhotos.map(p => {
+          galleryEl.innerHTML = topPhotos.map(p => {
             const imgUrl = p.getUrl({ maxWidth: 400, maxHeight: 400 });
             let author = "Google Reviewer";
 

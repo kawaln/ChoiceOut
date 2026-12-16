@@ -79,6 +79,41 @@ const EMPTY_RESULTS_MAPS_SDK = `
   };
 `;
 
+// textSearch returns one non-food place (an aquarium shop, like a real
+// search for "fish" can) alongside a real seafood restaurant.
+const MIXED_RESULTS_MAPS_SDK = `
+  window.google = {
+    maps: {
+      LatLng: function (lat, lng) {
+        this.lat = () => lat;
+        this.lng = () => lng;
+      },
+      places: {
+        PlacesServiceStatus: { OK: "OK", ZERO_RESULTS: "ZERO_RESULTS" },
+        PlacesService: function () {
+          const loc = { lat: () => 43.65, lng: () => -79.38 };
+          this.textSearch = function (request, callback) {
+            callback(
+              [
+                { name: "Fishy Aquarium World", formatted_address: "1 Tank Rd",
+                  place_id: "fake-aquarium", geometry: { location: loc },
+                  types: ["pet_store", "store", "point_of_interest", "establishment"] },
+                { name: "Ocean Catch Seafood", formatted_address: "2 Harbour St",
+                  place_id: "fake-seafood", geometry: { location: loc },
+                  types: ["restaurant", "food", "point_of_interest", "establishment"] },
+              ],
+              "OK"
+            );
+          };
+          this.getDetails = function (request, callback) {
+            callback(null, "NOT_FOUND");
+          };
+        },
+      },
+    },
+  };
+`;
+
 test.describe("Nearby Eats", () => {
   test("homepage shows the hero heading", async ({ page }) => {
     await page.goto("/");
@@ -144,6 +179,24 @@ test.describe("Nearby Eats", () => {
     // shortly after the card itself is rendered.
     await expect(card.locator(".rating-score")).toHaveText("4.5");
     await expect(card.locator(".phone-box a")).toContainText("(555) 123-4567");
+  });
+
+  test("searching fish hides non-food places like aquarium shops", async ({
+    page,
+    context,
+  }) => {
+    await context.grantPermissions(["geolocation"]);
+    await context.setGeolocation({ latitude: 43.6532, longitude: -79.3832 });
+    await page.route("**/maps.googleapis.com/maps/api/js**", (route) =>
+      route.fulfill({ contentType: "application/javascript", body: MIXED_RESULTS_MAPS_SDK })
+    );
+
+    await page.goto("/");
+    await page.fill("#search", "fish");
+    await page.click("#searchBtn");
+
+    await expect(page.locator(".card")).toHaveCount(1);
+    await expect(page.locator(".card-name")).toHaveText("Ocean Catch Seafood");
   });
 
   // The search phrase sent to Google must keep what the user typed, only

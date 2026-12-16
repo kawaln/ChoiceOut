@@ -775,9 +775,22 @@ HTML = """<!DOCTYPE html>
            `&query_place_id=${encodeURIComponent(g.place_id)}`;
   }
 
+  // Google Text Search isn't limited to places that serve food, so "fish"
+  // can return aquarium shops and "chips" a computer store. Each result
+  // lists its place types; keep only the ones that are somewhere to eat or
+  // drink. (A result with no type list is kept rather than guessed about.)
+  const FOOD_PLACE_TYPES = new Set([
+    "restaurant", "food", "cafe", "bakery", "bar", "meal_takeaway", "meal_delivery",
+  ]);
+
+  function isFoodPlace(g) {
+    return !Array.isArray(g.types) || g.types.some(t => FOOD_PLACE_TYPES.has(t));
+  }
+
   function buildPlacesFromGoogle(googleResults, userLat, userLon) {
     return googleResults
       .filter(g => g.geometry && g.geometry.location && g.name)
+      .filter(isFoodPlace)
       .map(g => {
         const glat = g.geometry.location.lat();
         const glon = g.geometry.location.lng();

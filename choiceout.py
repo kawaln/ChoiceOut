@@ -70,28 +70,50 @@ FOOD_REGISTRY: dict[str, list[str]] = {
 }
 
 # ── Category resolver ──────────────────────────────────────────────────────────
+# Every individual word the registry knows, used as a spelling dictionary.
+KNOWN_WORDS: set[str] = {
+    word
+    for key, hints in FOOD_REGISTRY.items()
+    for phrase in (key, *hints)
+    for word in phrase.split()
+}
+
+
+def _correct_word(word: str) -> str:
+    """Fix an obvious misspelling of a known food word; otherwise keep it as is.
+
+    Short words are left alone because they are too easy to "correct" into
+    something unrelated, and an unknown word is usually a real food the
+    registry simply doesn't list (Google can still find it).
+    """
+    if len(word) < 5 or word in KNOWN_WORDS:
+        return word
+    close = difflib.get_close_matches(word, KNOWN_WORDS, n=1, cutoff=0.85)
+    return close[0] if close else word
+
+
 def resolve_category(text: str) -> tuple[str, list[str]]:
-    lower = text.lower().strip()
+    """Turn what the user typed into the phrase sent to Google Text Search.
+
+    Google already understands any food, so we keep the user's words — only
+    fixing clear typos (e.g. "shawama" -> "shawarma") and completing a short
+    unfinished word that can only mean one registry entry (e.g. "piz").
+    """
+    lower = " ".join(text.lower().split())
+    if not lower:
+        return "", []
 
     if lower in FOOD_REGISTRY:
-        return text.title(), FOOD_REGISTRY[lower]
+        return lower.title(), FOOD_REGISTRY[lower]
 
-    for key, hints in FOOD_REGISTRY.items():
-        if key in lower:
-            return key.title(), hints
+    # Half-typed single word: "piz" -> "pizza", "shaw" -> "shawarma".
+    if len(lower) >= 3 and " " not in lower and lower not in KNOWN_WORDS:
+        starts = [key for key in FOOD_REGISTRY if key.startswith(lower)]
+        if len(starts) == 1:
+            return starts[0].title(), FOOD_REGISTRY[starts[0]]
 
-    for key, hints in FOOD_REGISTRY.items():
-        if lower in key:
-            return key.title(), hints
-
-    # Catch typos (e.g. "shawama" for "shawarma") so a small misspelling
-    # doesn't fall through as a raw, uncorrected search term.
-    close = difflib.get_close_matches(lower, FOOD_REGISTRY.keys(), n=1, cutoff=0.75)
-    if close:
-        key = close[0]
-        return key.title(), FOOD_REGISTRY[key]
-
-    return text.title(), [lower]
+    corrected = " ".join(_correct_word(word) for word in lower.split())
+    return corrected.title(), FOOD_REGISTRY.get(corrected, [corrected])
 
 # ── HTML frontend ──────────────────────────────────────────────────────────────
 HTML = """<!DOCTYPE html>

@@ -139,4 +139,22 @@ test.describe("Nearby Eats", () => {
     await expect(card.locator(".rating-score")).toHaveText("4.5");
     await expect(card.locator(".phone-box a")).toContainText("(555) 123-4567");
   });
+
+  // The search phrase sent to Google must keep what the user typed, only
+  // fixing clear typos — never swapping it for a different food.
+  for (const [typed, expected] of [
+    ["tea", "Tea"],                                  // was wrongly "Steak"
+    ["vegan pizza", "Vegan Pizza"],                  // was "Pizza"
+    ["ice cream sandwich", "Ice Cream Sandwich"],    // was "Sandwich"
+    ["jollof rice", "Jollof Rice"],                  // not in the registry
+    ["shawama", "Shawarma"],                         // typo fixed
+    ["chiken wings", "Chicken Wings"],               // typo fixed
+    ["piz", "Pizza"],                                // unfinished word
+  ]) {
+    test(`search phrase for "${typed}" is "${expected}"`, async ({ request }) => {
+      const resp = await request.post("/api/places", { data: { food: typed } });
+      expect(resp.ok()).toBeTruthy();
+      expect((await resp.json()).label).toBe(expected);
+    });
+  }
 });

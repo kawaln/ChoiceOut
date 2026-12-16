@@ -764,6 +764,17 @@ HTML = """<!DOCTYPE html>
     });
   }
 
+  // Link to the restaurant's own Google Maps page (name, hours, reviews,
+  // directions), not just a pin at its coordinates. query_place_id picks the
+  // exact business; query is the fallback Maps uses if the id isn't usable.
+  function mapsUrl(g, lat, lon) {
+    const base = "https://www.google.com/maps/search/?api=1";
+    if (!g.place_id) return `${base}&query=${lat},${lon}`;
+    const label = [g.name, g.formatted_address || g.vicinity].filter(Boolean).join(", ");
+    return `${base}&query=${encodeURIComponent(label)}` +
+           `&query_place_id=${encodeURIComponent(g.place_id)}`;
+  }
+
   function buildPlacesFromGoogle(googleResults, userLat, userLon) {
     return googleResults
       .filter(g => g.geometry && g.geometry.location && g.name)
@@ -776,7 +787,7 @@ HTML = """<!DOCTYPE html>
           lat:      glat,
           lon:      glon,
           address:  g.formatted_address || g.vicinity || "",
-          maps:     `https://www.google.com/maps/search/?api=1&query=${glat},${glon}`,
+          maps:     mapsUrl(g, glat, glon),
           website:  null,
           phone:    null,
           placeId:  g.place_id,

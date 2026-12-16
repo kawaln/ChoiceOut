@@ -134,6 +134,12 @@ test.describe("Nearby Eats", () => {
     await expect(card.locator(".card-name")).toHaveText("Test Pizza Place");
     await expect(card.locator(".card-address")).toHaveText("123 Fake St, Testville");
 
+    // "Open in Maps" must open the restaurant's own page, not bare coordinates.
+    const mapsHref = await card.locator("a", { hasText: "Open in Maps" }).getAttribute("href");
+    const mapsUrl = new URL(mapsHref);
+    expect(mapsUrl.searchParams.get("query_place_id")).toBe("fake-place-1");
+    expect(mapsUrl.searchParams.get("query")).toBe("Test Pizza Place, 123 Fake St, Testville");
+
     // Rating/phone come from the per-card getDetails call, which fires
     // shortly after the card itself is rendered.
     await expect(card.locator(".rating-score")).toHaveText("4.5");
